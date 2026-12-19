@@ -68,16 +68,6 @@ jobs:
           sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11-all.zip|' gradle/wrapper/gradle-wrapper.properties
           chmod +x gradlew || true
 
-      - name: Decode keystore
-        run: |
-          set -e
-          if [ -z "${{ secrets.KEYSTORE_B64 }}" ]; then
-            echo "KEYSTORE_B64 secret tidak ada — batal."
-            exit 1
-          fi
-          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$PROJECT_DIR/android/app/gusmousepro.jks"
-          ls -la "$PROJECT_DIR/android/app/gusmousepro.jks"
-
       - name: Patch build.gradle
         run: |
           set -e
@@ -87,19 +77,10 @@ jobs:
           p = "build.gradle"
           s = open(p).read()
 
-          signing_block = """    signingConfigs {
-              release {
-                  storeFile file("gusmousepro.jks")
-                  storePassword System.getenv("KEYSTORE_PASS")
-                  keyAlias System.getenv("KEY_ALIAS")
-                  keyPassword System.getenv("KEY_PASS")
-              }
-          }
-          """
-          if "signingConfigs" not in s:
-              s = s.replace("android {", "android {\n" + signing_block, 1)
+          # Pastikan release block pakai debug signing (tidak butuh keystore custom)
+          s = re.sub(r'(release\s*\{[^}]*signingConfig\s+)signingConfigs\.[a-zA-Z_]+', r'\1signingConfigs.debug', s)
 
-          s = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
+          # Buang shrinkResources + matikan minify (cegah konflik)
           s = re.sub(r'^[ \t]*shrinkResources\b.*$', '', s, flags=re.MULTILINE)
           s = re.sub(r'minifyEnabled\s*=?\s*true', 'minifyEnabled false', s)
 
@@ -124,10 +105,6 @@ jobs:
           dart run flutter_launcher_icons
 
       - name: Build release APK
-        env:
-          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
           cd "$PROJECT_DIR"
           flutter build apk --release
