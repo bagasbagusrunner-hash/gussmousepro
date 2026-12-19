@@ -1,0 +1,111 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          set -e
+          ZIP=$(ls *.zip | head -n1)
+          echo "Extracting: $ZIP"
+          unzip -o "$ZIP" -d /tmp/project
+          PUBSPEC=$(find /tmp/project -maxdepth 3 -name pubspec.yaml | head -n1)
+          if [ -z "$PUBSPEC" ]; then
+            echo "ERROR: pubspec.yaml not found in ZIP."
+            find /tmp/project -maxdepth 4
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$PUBSPEC")
+          echo "Project dir: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+      - name: Verify native files present
+        run: |
+          set -e
+          echo "== kotlin dir =="
+          ls -la "$PROJECT_DIR/android/app/src/main/kotlin/com/gusmousepro/app/" || { echo "MISSING KOTLIN"; exit 1; }
+          echo "== aidl dir =="
+          ls -la "$PROJECT_DIR/android/app/src/main/aidl/com/gusmousepro/app/" || { echo "MISSING AIDL"; exit 1; }
+          echo "== manifest =="
+          head -30 "$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
+          echo "== app build.gradle =="
+          grep -n "shizuku\|aidl\|namespace" "$PROJECT_DIR/android/app/build.gradle" || true
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter 3.38.0
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.0'
+          channel: stable
+          cache: true
+
+      - name: Generate Flutter scaffold (missing pieces only)
+        run: |
+          flutter create --org com.gusmousepro --project-name gusmousepro --platforms android /tmp/clean
+          mkdir -p "$PROJECT_DIR/android"
+          if [ ! -d "$PROJECT_DIR/android/gradle" ]; then
+            cp -r /tmp/clean/android/gradle "$PROJECT_DIR/android/"
+          fi
+          for f in gradlew gradlew.bat gradle.properties; do
+            if [ ! -e "$PROJECT_DIR/android/$f" ]; then
+              cp -r "/tmp/clean/android/$f" "$PROJECT_DIR/android/" || true
+            fi
+          done
+          if [ ! -d "$PROJECT_DIR/android/app/src/main/res" ]; then
+            cp -r /tmp/clean/android/app/src/main/res "$PROJECT_DIR/android/app/src/main/"
+          fi
+          if [ ! -e "$PROJECT_DIR/android/build.gradle" ]; then
+            cp /tmp/clean/android/build.gradle "$PROJECT_DIR/android/"
+          fi
+          if [ ! -e "$PROJECT_DIR/android/settings.gradle" ]; then
+            cp /tmp/clean/android/settings.gradle "$PROJECT_DIR/android/"
+          fi
+
+      - name: Force Gradle 8.11
+        run: |
+          cd "$PROJECT_DIR/android"
+          sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11-all.zip|' gradle/wrapper/gradle-wrapper.properties
+          chmod +x gradlew || true
+
+      - name: Get dependencies
+        run: |
+          cd "$PROJECT_DIR"
+          flutter pub get
+
+      - name: Generate launcher icons
+        run: |
+          cd "$PROJECT_DIR"
+          ICON_PATH="assets/icons/app_icon.png"
+          if [ ! -f "$ICON_PATH" ]; then
+            echo "PERINGATAN: $ICON_PATH tidak ada — ikon launcher dibiarkan default Flutter."
+            echo "Taruh PNG 1024x1024 di $ICON_PATH untuk ikon custom."
+            exit 0
+          fi
+          dart run flutter_launcher_icons
+          echo "Ikon launcher digenerate dari $ICON_PATH"
+
+      - name: Build debug APK
+        run: |
+          cd "$PROJECT_DIR"
+          flutter build apk --debug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gusmousepro-debug-apk
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 30
