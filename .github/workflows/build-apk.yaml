@@ -78,35 +78,36 @@ jobs:
           echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$PROJECT_DIR/android/app/gusmousepro.jks"
           ls -la "$PROJECT_DIR/android/app/gusmousepro.jks"
 
-      - name: Patch build.gradle (signing + disable shrink/minify)
+      - name: Patch build.gradle
         run: |
           set -e
           cd "$PROJECT_DIR/android/app"
-          python3 - <<'PY'
-import re
-p = "build.gradle"
-s = open(p).read()
+          cat > patch_build.py <<'PYEOF'
+          import re
+          p = "build.gradle"
+          s = open(p).read()
 
-signing_block = """    signingConfigs {
-        release {
-            storeFile file("gusmousepro.jks")
-            storePassword System.getenv("KEYSTORE_PASS")
-            keyAlias System.getenv("KEY_ALIAS")
-            keyPassword System.getenv("KEY_PASS")
-        }
-    }
-"""
-if "signingConfigs" not in s:
-    s = s.replace("android {", "android {\n" + signing_block, 1)
+          signing_block = """    signingConfigs {
+              release {
+                  storeFile file("gusmousepro.jks")
+                  storePassword System.getenv("KEYSTORE_PASS")
+                  keyAlias System.getenv("KEY_ALIAS")
+                  keyPassword System.getenv("KEY_PASS")
+              }
+          }
+          """
+          if "signingConfigs" not in s:
+              s = s.replace("android {", "android {\n" + signing_block, 1)
 
-s = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
-s = re.sub(r'^[ \t]*shrinkResources\b.*$', '', s, flags=re.MULTILINE)
-s = re.sub(r'minifyEnabled\s*=?\s*true', 'minifyEnabled false', s)
+          s = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', s, count=1)
+          s = re.sub(r'^[ \t]*shrinkResources\b.*$', '', s, flags=re.MULTILINE)
+          s = re.sub(r'minifyEnabled\s*=?\s*true', 'minifyEnabled false', s)
 
-open(p, "w").write(s)
-print("=== build.gradle after patch ===")
-print(open(p).read()[:2500])
-PY
+          open(p, "w").write(s)
+          print("=== build.gradle after patch ===")
+          print(open(p).read()[:2500])
+          PYEOF
+          python3 patch_build.py
 
       - name: Get dependencies
         run: |
