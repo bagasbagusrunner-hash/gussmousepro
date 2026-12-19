@@ -38,7 +38,7 @@ jobs:
           echo "== manifest =="
           head -30 "$PROJECT_DIR/android/app/src/main/AndroidManifest.xml"
           echo "== app build.gradle =="
-          grep -n "shizuku\|aidl\|namespace" "$PROJECT_DIR/android/app/build.gradle" || true
+          grep -n "shizuku\|aidl\|namespace\|shrinkResources\|minifyEnabled" "$PROJECT_DIR/android/app/build.gradle" || true
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -85,9 +85,12 @@ jobs:
         run: |
           set -e
           cd "$PROJECT_DIR/android"
-          sed -i 's/shrinkResources true/shrinkResources false/g' app/build.gradle
+          sed -i -E 's/shrinkResources[[:space:]]*=?[[:space:]]*true/shrinkResources = false/g' app/build.gradle
+          sed -i -E 's/minifyEnabled[[:space:]]*=?[[:space:]]*true/minifyEnabled = false/g' app/build.gradle
           echo "=== buildTypes section after fix ==="
-          grep -A 8 "buildTypes" app/build.gradle || true
+          grep -A 12 "buildTypes" app/build.gradle || true
+          echo "=== verify no shrinkResources true remains ==="
+          grep -n "shrinkResources" app/build.gradle || echo "none left"
 
       - name: Get dependencies
         run: |
