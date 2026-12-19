@@ -72,23 +72,23 @@ jobs:
         run: |
           set -e
           cd "$PROJECT_DIR/android/app"
-          cat > patch_build.py <<'PYEOF'
+          echo "=========== BEFORE ==========="
+          cat build.gradle
+          echo "=========== END BEFORE ==========="
+          python3 - <<'PYEOF'
           import re
           p = "build.gradle"
           s = open(p).read()
 
-          # Pastikan release block pakai debug signing (tidak butuh keystore custom)
+          s = re.sub(r'^\s*shrinkResources\b.*$', '', s, flags=re.MULTILINE)
+          s = re.sub(r'minifyEnabled\s*=?\s*true', 'minifyEnabled false', s)
           s = re.sub(r'(release\s*\{[^}]*signingConfig\s+)signingConfigs\.[a-zA-Z_]+', r'\1signingConfigs.debug', s)
 
-          # Buang shrinkResources + matikan minify (cegah konflik)
-          s = re.sub(r'^[ \t]*shrinkResources\b.*$', '', s, flags=re.MULTILINE)
-          s = re.sub(r'minifyEnabled\s*=?\s*true', 'minifyEnabled false', s)
-
           open(p, "w").write(s)
-          print("=== build.gradle after patch ===")
-          print(open(p).read()[:2500])
+          print("=========== AFTER ===========")
+          print(open(p).read())
+          print("=========== END AFTER ===========")
           PYEOF
-          python3 patch_build.py
 
       - name: Get dependencies
         run: |
