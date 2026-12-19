@@ -71,24 +71,13 @@ jobs:
       - name: Patch build.gradle
         run: |
           set -e
-          cd "$PROJECT_DIR/android/app"
-          echo "=========== BEFORE ==========="
-          cat build.gradle
-          echo "=========== END BEFORE ==========="
-          python3 - <<'PYEOF'
-          import re
-          p = "build.gradle"
-          s = open(p).read()
-
-          s = re.sub(r'^\s*shrinkResources\b.*$', '', s, flags=re.MULTILINE)
-          s = re.sub(r'minifyEnabled\s*=?\s*true', 'minifyEnabled false', s)
-          s = re.sub(r'(release\s*\{[^}]*signingConfig\s+)signingConfigs\.[a-zA-Z_]+', r'\1signingConfigs.debug', s)
-
-          open(p, "w").write(s)
-          print("=========== AFTER ===========")
-          print(open(p).read())
-          print("=========== END AFTER ===========")
-          PYEOF
+          cd "$PROJECT_DIR/android"
+          echo "=== BEFORE app/build.gradle ==="
+          cat app/build.gradle
+          echo "=== END BEFORE ==="
+          python3 -c "import re; p='app/build.gradle'; s=open(p).read(); s=re.sub(r'^\\s*shrinkResources\\b.*$', '', s, flags=re.MULTILINE); s=re.sub(r'minifyEnabled\\s*=?\\s*true', 'minifyEnabled false', s); s=re.sub(r'(release\\s*\\{[^}]*signingConfig\\s+)signingConfigs\\.[a-zA-Z_]+', r'\\1signingConfigs.debug', s); s=re.sub(r'(release\\s*\\{)', r'\\1\\n            minifyEnabled false\\n            shrinkResources false', s, count=1); open(p,'w').write(s); print('=== AFTER ==='); print(s)"
+          echo "android.enableShrinkResources=false" >> gradle.properties
+          echo "android.enableR8.fullMode=false" >> gradle.properties
 
       - name: Get dependencies
         run: |
