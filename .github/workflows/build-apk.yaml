@@ -81,6 +81,14 @@ jobs:
           sed -i 's|distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.11-all.zip|' gradle/wrapper/gradle-wrapper.properties
           chmod +x gradlew || true
 
+      - name: Disable shrinkResources
+        run: |
+          set -e
+          cd "$PROJECT_DIR/android"
+          sed -i 's/shrinkResources true/shrinkResources false/g' app/build.gradle
+          echo "=== buildTypes section after fix ==="
+          grep -A 8 "buildTypes" app/build.gradle || true
+
       - name: Get dependencies
         run: |
           cd "$PROJECT_DIR"
@@ -92,7 +100,6 @@ jobs:
           ICON_PATH="assets/icons/app_icon.png"
           if [ ! -f "$ICON_PATH" ]; then
             echo "PERINGATAN: $ICON_PATH tidak ada — ikon launcher dibiarkan default Flutter."
-            echo "Taruh PNG 1024x1024 di $ICON_PATH untuk ikon custom."
             exit 0
           fi
           dart run flutter_launcher_icons
