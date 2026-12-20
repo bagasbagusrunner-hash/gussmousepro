@@ -52,8 +52,17 @@ jobs:
               cp -r "/tmp/clean/android/$f" "$PROJECT_DIR/android/" || true
             fi
           done
-          if [ ! -d "$PROJECT_DIR/android/app/src/main/res" ]; then
-            cp -r /tmp/clean/android/app/src/main/res "$PROJECT_DIR/android/app/src/main/"
+          # Selalu salin styles.xml + launch_background dari scaffold
+          mkdir -p "$PROJECT_DIR/android/app/src/main/res/values"
+          cp /tmp/clean/android/app/src/main/res/values/styles.xml "$PROJECT_DIR/android/app/src/main/res/values/styles.xml"
+          mkdir -p "$PROJECT_DIR/android/app/src/main/res/drawable"
+          cp /tmp/clean/android/app/src/main/res/drawable/launch_background.xml "$PROJECT_DIR/android/app/src/main/res/drawable/launch_background.xml"
+          mkdir -p "$PROJECT_DIR/android/app/src/main/res/values-night"
+          cp /tmp/clean/android/app/src/main/res/values-night/styles.xml "$PROJECT_DIR/android/app/src/main/res/values-night/styles.xml" 2>/dev/null || true
+          if [ ! -d "$PROJECT_DIR/android/app/src/main/res/mipmap-hdpi" ]; then
+            for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              cp -r "/tmp/clean/android/app/src/main/res/$d" "$PROJECT_DIR/android/app/src/main/res/" 2>/dev/null || true
+            done
           fi
           if [ ! -e "$PROJECT_DIR/android/build.gradle" ]; then
             cp /tmp/clean/android/build.gradle "$PROJECT_DIR/android/"
