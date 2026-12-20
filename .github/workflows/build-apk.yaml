@@ -52,13 +52,17 @@ jobs:
               cp -r "/tmp/clean/android/$f" "$PROJECT_DIR/android/" || true
             fi
           done
-          # Selalu salin styles.xml + launch_background dari scaffold
           mkdir -p "$PROJECT_DIR/android/app/src/main/res/values"
           cp /tmp/clean/android/app/src/main/res/values/styles.xml "$PROJECT_DIR/android/app/src/main/res/values/styles.xml"
-          mkdir -p "$PROJECT_DIR/android/app/src/main/res/drawable"
-          cp /tmp/clean/android/app/src/main/res/drawable/launch_background.xml "$PROJECT_DIR/android/app/src/main/res/drawable/launch_background.xml"
           mkdir -p "$PROJECT_DIR/android/app/src/main/res/values-night"
           cp /tmp/clean/android/app/src/main/res/values-night/styles.xml "$PROJECT_DIR/android/app/src/main/res/values-night/styles.xml" 2>/dev/null || true
+          mkdir -p "$PROJECT_DIR/android/app/src/main/res/drawable"
+          echo '<?xml version="1.0" encoding="utf-8"?>' > "$PROJECT_DIR/android/app/src/main/res/drawable/launch_background.xml"
+          echo '<layer-list xmlns:android="http://schemas.android.com/apk/res/android">' >> "$PROJECT_DIR/android/app/src/main/res/drawable/launch_background.xml"
+          echo '    <item>' >> "$PROJECT_DIR/android/app/src/main/res/drawable/launch_background.xml"
+          echo '        <color android:color="#FFFFFF" />' >> "$PROJECT_DIR/android/app/src/main/res/drawable/launch_background.xml"
+          echo '    </item>' >> "$PROJECT_DIR/android/app/src/main/res/drawable/launch_background.xml"
+          echo '</layer-list>' >> "$PROJECT_DIR/android/app/src/main/res/drawable/launch_background.xml"
           if [ ! -d "$PROJECT_DIR/android/app/src/main/res/mipmap-hdpi" ]; then
             for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               cp -r "/tmp/clean/android/app/src/main/res/$d" "$PROJECT_DIR/android/app/src/main/res/" 2>/dev/null || true
